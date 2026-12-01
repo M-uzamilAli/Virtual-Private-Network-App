@@ -61,6 +61,13 @@ ip -n routerB link set rB-cB    up
 ip -n clientB link set cB-rB    up
 ip -n remote  link set rem-main up
 
+echo "[5b] offloading off: send real 1500 B packets, not 64 KB bundles"
+for pair in "clientA cA-rA" "routerA rA-cA" "routerA rA-main" "main main-rA" "main main-rB" \
+            "main main-rem" "routerB rB-main" "routerB rB-cB" "clientB cB-rB" "remote rem-main"; do
+  set -- $pair
+  ip netns exec "$1" ethtool -K "$2" tso off gso off gro off > /dev/null
+done
+
 echo "[6] routes"
 ip -n clientA route add default via 10.10.1.1       # anything else -> Router A
 ip -n routerA route add default via 10.0.0.2        # anything else -> Main router
