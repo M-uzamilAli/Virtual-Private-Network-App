@@ -1,0 +1,5 @@
+setup,max_payload_b,max_ip_packet_b
+none,1472,1500
+wireguard,1392,1420
+openvpn-udp,1472,1500
+openvpn-tcp,1472,1500
