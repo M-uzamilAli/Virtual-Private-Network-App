@@ -37,6 +37,25 @@ echo "-- 1472 B with DF (too big, Router A answers 'fragmentation needed'):"
 ip netns exec clientA ping -M do -c 1 -s 1472 10.10.2.10 | grep -E 'bytes from|Frag'
 next
 
-step "7. Results: 3 loss levels x 3 runs per setup (results/summary.md)"
+step "7. OpenVPN over UDP: TLS handshake, then the same ping through tun0"
+bash phase1-network/setup.sh > /dev/null
+bash phase3-openvpn/setup.sh udp | grep -E 'Tunnel'
+ip netns exec clientA ping -c 2 10.10.2.10 | grep -E 'bytes from'
+echo "-- what the internet sees (UDP 1194, 84 B ping becomes 140 B: +56 B):"
+ip netns exec main timeout 4 tcpdump -n -v -c 1 -i main-rA 'udp port 1194 and ip[2:2] == 140' 2> /dev/null &
+sleep 1; ip netns exec clientA ping -c 1 -q 10.10.2.10 > /dev/null; wait
+next
+
+step "8. OpenVPN over TCP: same tunnel carried inside a TCP connection (TCP inside TCP)"
+bash phase1-network/setup.sh > /dev/null
+bash phase3-openvpn/setup.sh tcp | grep -E 'Tunnel'
+ip netns exec clientA ping -c 2 10.10.2.10 | grep -E 'bytes from'
+echo "-- what the internet sees (TCP 1194):"
+ip netns exec main timeout 4 tcpdump -n -c 2 -i main-rA tcp port 1194 2> /dev/null &
+sleep 1; ip netns exec clientA ping -c 1 -q 10.10.2.10 > /dev/null; wait
+pkill -f "openvpn --config /tmp/ovpn" 2> /dev/null
+next
+
+step "9. Results: 4 setups x 3 loss levels x 3 runs (results/summary.md)"
 cat results/summary.md
 echo; echo "Graphs: results/throughput.png, results/rtt.png, results/cpu.png"
