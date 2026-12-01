@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 455" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1000" height="455" fill="#ffffff"/>
+  <g font-size="14" fill="#556373" text-anchor="middle">
+    <text x="140" y="28">1 · Office A LAN</text>
+    <text x="380" y="28">2 · Link A (internet)</text>
+    <text x="620" y="28">3 · Link B (internet)</text>
+    <text x="860" y="28">4 · Office B LAN</text>
+  </g>
+  <g font-size="15" font-weight="600" fill="#17202b">
+    <text x="30" y="60">No VPN: the same 84 B packet on every cable</text>
+    <text x="30" y="228">WireGuard: 84 B inside the offices, 156 B on the internet links</text>
+  </g>
+
+  <!-- shared styles by layer -->
+  <g stroke-width="1.2" font-size="13" text-anchor="middle">
+    <!-- row 1 -->
+    <g>
+      <rect x="30" y="72" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="270" y="72" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="510" y="72" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="750" y="72" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <g fill="#7a2e12">
+        <text x="140" y="93">MAC …7d:f1 → …5a:0b</text>
+        <text x="380" y="93">MAC …77:b0 → …c0:4b</text>
+        <text x="620" y="93">MAC …be:f5 → …7d:2a</text>
+        <text x="860" y="93">MAC …2c:54 → …2f:88</text>
+      </g>
+      <rect x="30" y="104" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <rect x="270" y="104" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <rect x="510" y="104" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <rect x="750" y="104" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <g fill="#0b4d38">
+        <text x="140" y="125">IP: Client A → Client B</text><text x="140" y="145">TTL 64 · 84 B</text>
+        <text x="380" y="125">IP: Client A → Client B</text><text x="380" y="145">TTL 63 · 84 B</text>
+        <text x="620" y="125">IP: Client A → Client B</text><text x="620" y="145">TTL 62 · 84 B</text>
+        <text x="860" y="125">IP: Client A → Client B</text><text x="860" y="145">TTL 61 · 84 B</text>
+      </g>
+      <rect x="30" y="156" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <rect x="270" y="156" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <rect x="510" y="156" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <rect x="750" y="156" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <g fill="#3d3d3a">
+        <text x="140" y="177">ICMP ping + data (readable)</text>
+        <text x="380" y="177">ICMP ping + data (readable)</text>
+        <text x="620" y="177">ICMP ping + data (readable)</text>
+        <text x="860" y="177">ICMP ping + data (readable)</text>
+      </g>
+    </g>
+    <!-- row 2 -->
+    <g>
+      <rect x="30" y="240" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="270" y="240" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="510" y="240" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <rect x="750" y="240" width="220" height="32" rx="4" fill="#fbe8e4" stroke="#c4572e"/>
+      <g fill="#7a2e12">
+        <text x="140" y="261">MAC …7d:f1 → …5a:0b</text>
+        <text x="380" y="261">MAC …77:b0 → …c0:4b</text>
+        <text x="620" y="261">MAC …be:f5 → …7d:2a</text>
+        <text x="860" y="261">MAC …2c:54 → …2f:88</text>
+      </g>
+      <rect x="30" y="272" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <rect x="750" y="272" width="220" height="52" rx="4" fill="#e1f3ec" stroke="#1d8a63"/>
+      <g fill="#0b4d38">
+        <text x="140" y="293">IP: Client A → Client B</text><text x="140" y="313">TTL 64 · 84 B</text>
+        <text x="860" y="293">IP: Client A → Client B</text><text x="860" y="313">TTL 62 · 84 B</text>
+      </g>
+      <rect x="30" y="324" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <rect x="750" y="324" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880"/>
+      <g fill="#3d3d3a">
+        <text x="140" y="345">ICMP ping + data</text>
+        <text x="860" y="345">ICMP ping + data</text>
+      </g>
+      <rect x="270" y="272" width="220" height="52" rx="4" fill="#ecebfd" stroke="#5b51c2"/>
+      <rect x="510" y="272" width="220" height="52" rx="4" fill="#ecebfd" stroke="#5b51c2"/>
+      <rect x="270" y="324" width="220" height="32" rx="4" fill="#ecebfd" stroke="#5b51c2"/>
+      <rect x="510" y="324" width="220" height="32" rx="4" fill="#ecebfd" stroke="#5b51c2"/>
+      <g fill="#2e2878">
+        <text x="380" y="293">outer IP: Router A → Router B</text><text x="380" y="313">TTL 64 · 156 B</text>
+        <text x="620" y="293">outer IP: Router A → Router B</text><text x="620" y="313">TTL 63 · 156 B</text>
+        <text x="380" y="345">UDP 51820 + WireGuard header</text>
+        <text x="620" y="345">UDP 51820 + WireGuard header</text>
+      </g>
+      <rect x="270" y="356" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880" stroke-dasharray="5 3"/>
+      <rect x="510" y="356" width="220" height="32" rx="4" fill="#f0efea" stroke="#8a8880" stroke-dasharray="5 3"/>
+      <g fill="#3d3d3a">
+        <text x="380" y="377">original 84 B packet, encrypted</text>
+        <text x="620" y="377">original 84 B packet, encrypted</text>
+      </g>
+    </g>
+  </g>
+  <path d="M270 398 V408 H730 V398" fill="none" stroke="#c22f39" stroke-width="2"/>
+  <text x="500" y="432" text-anchor="middle" font-size="15" font-weight="600" fill="#c22f39">+72 B = outer IP 20 + UDP 8 + WireGuard header 16 + auth tag 16 + padding 12</text>
+</svg>

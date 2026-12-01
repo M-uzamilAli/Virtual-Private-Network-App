@@ -38,6 +38,7 @@ time, under 0%, 2% and 5% packet loss.</p>
 Linux <b>network namespace</b> (an isolated copy of the network stack) and every cable is a <b>veth pair</b>. Two
 offices (A and B) each have a client behind a gateway router; a main router stands in for the Internet and is where
 packet loss is injected with <code>tc netem</code>; a remote client also hangs off the main router.</p>
+<figure><img src="docs/topology.svg" alt="Lab topology with addresses and the VPN tunnel" style="max-width:88%"><figcaption>Figure 1. Lab topology. Boxes are namespaces, grey lines are veth cables, the red dashed line is the VPN tunnel.</figcaption></figure>
 <table>
 <tr><th>Network</th><th>Purpose</th><th>Addresses</th></tr>
 <tr><td>10.10.1.0/24</td><td>Office A LAN</td><td>Client A .10, Router A .1</td></tr>
@@ -84,10 +85,14 @@ TCP test Client A → Client B (throughput, retransmissions) while whole-machine
 <tr><td>OpenVPN-TCP</td><td>5%</td><td class="n">41.2 ± 10</td><td class="n">77 ± 62</td><td class="n">22.2 ± 37</td><td class="n">1.2 ± 0.2</td></tr>
 </table>
 <div class="two">
-<figure><img src="results/throughput.png" alt="Throughput by setup and loss"><figcaption>Figure 1. Throughput (log scale). Error bars = standard deviation.</figcaption></figure>
-<figure><img src="results/cpu.png" alt="CPU at 0% loss"><figcaption>Figure 2. Whole-machine CPU during the 10 s transfer at 0% loss.</figcaption></figure>
+<figure><img src="results/throughput.png" alt="Throughput by setup and loss"><figcaption>Figure 2. Throughput (log scale). Error bars = standard deviation.</figcaption></figure>
+<figure><img src="results/cpu.png" alt="CPU at 0% loss"><figcaption>Figure 3. Whole-machine CPU during the 10 s transfer at 0% loss.</figcaption></figure>
 </div>
 
+<p><b>What the tunnel wraps.</b> The same ping captured on each of the four cables, without a VPN and with WireGuard:</p>
+<figure><img src="docs/packet-wrapping.svg" alt="Packet layers on each cable without VPN and with WireGuard"><figcaption>Figure 4. Without a VPN only the MAC addresses and TTL change from cable to cable. With WireGuard, Router A wraps the
+whole packet in a new outer packet for the two internet links, which is where the extra bytes appear; Router B unwraps it.
+The main router only lowers the outer TTL, so Client B receives TTL 62 (two routers) instead of 61.</figcaption></figure>
 <p><b>Per-packet overhead</b>, measured from the captures (outer IP length on the main router link − inner IP length inside the tunnel):</p>
 <table>
 <tr><th>Setup</th><th>84 B ping becomes</th><th>Overhead</th><th>1400 B ping becomes</th><th>Overhead</th><th>Visible to the main router</th></tr>
@@ -123,11 +128,11 @@ inner packet to a multiple of 16 B explain the measured 68–72 B. OpenVPN-UDP a
 so a full 1500 B inner packet becomes about 1556 B outside, larger than the 1500 B link: the outer packet must be
 fragmented, which costs an extra packet on the wire.</p>
 
-<p><b>Packet capture evidence</b> (.pcapng files and more screenshots in <code>captures/</code>):</p>
-<figure><img src="captures/02-wireguard-main-link.png" alt="WireGuard on the main router link" style="max-width:82%"><figcaption>Figure 3. With WireGuard the main router only sees Router A → Router B; sizes show the overhead.</figcaption></figure>
+<p style="break-after:avoid"><b>Packet capture evidence</b> (.pcapng files and more screenshots in <code>captures/</code>):</p>
+<figure><img src="captures/02-wireguard-main-link.png" alt="WireGuard on the main router link" style="max-width:82%"><figcaption>Figure 5. With WireGuard the main router only sees Router A → Router B; sizes show the overhead.</figcaption></figure>
 <div class="two">
-<figure><img src="captures/04-traceroute-before-after.png" alt="Traceroute before and after"><figcaption>Figure 4. Path without and with WireGuard.</figcaption></figure>
-<figure><img src="captures/05-mtu.png" alt="MTU test"><figcaption>Figure 5. Largest DF packet and ICMP "fragmentation needed".</figcaption></figure>
+<figure><img src="captures/04-traceroute-before-after.png" alt="Traceroute before and after"><figcaption>Figure 6. Path without and with WireGuard.</figcaption></figure>
+<figure><img src="captures/05-mtu.png" alt="MTU test"><figcaption>Figure 7. Largest DF packet and ICMP "fragmentation needed".</figcaption></figure>
 </div>
 
 <h2>5. Discussion</h2>

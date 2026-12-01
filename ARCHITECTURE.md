@@ -5,6 +5,10 @@ Everything runs on **one Linux machine** (WSL2 Ubuntu, kernel 6.18). Each device
 
 ## Topology
 
+![Lab topology](docs/topology.svg)
+
+Same topology as a Mermaid diagram:
+
 ```mermaid
 flowchart LR
   CA["Client A<br/>10.10.1.10"] ---|"Office A LAN<br/>10.10.1.0/24"| RA["Router A<br/>VPN gateway A"]
@@ -74,6 +78,10 @@ Main router → Router B → *(unwrap, decrypt)* → Client B. The main router o
 
 **WireGuard remote access:** Remote client (10.100.0.3) → tunnel to Router A → Office A directly, or on through the
 Router A ↔ Router B tunnel to Office B.
+
+**What the tunnel wraps, cable by cable** (real captures of one ping):
+
+![Packet layers per cable, no VPN vs WireGuard](docs/packet-wrapping.svg)
 
 **Measured encapsulation (from captures):**
 

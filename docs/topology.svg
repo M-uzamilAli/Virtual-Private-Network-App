@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1100" height="520" fill="#ffffff"/>
+  <g stroke="#8a96a3" stroke-width="3">
+    <line x1="170" y1="140" x2="170" y2="300"/>
+    <line x1="550" y1="140" x2="550" y2="300"/>
+    <line x1="930" y1="140" x2="930" y2="300"/>
+    <line x1="280" y1="380" x2="440" y2="380"/>
+    <line x1="660" y1="380" x2="820" y2="380"/>
+  </g>
+  <path d="M170 440 V478 H930 V440" fill="none" stroke="#c22f39" stroke-width="2.5" stroke-dasharray="9 6"/>
+  <text x="550" y="505" text-anchor="middle" font-size="16" font-weight="600" fill="#c22f39">VPN tunnel 10.100.0.0/24 (WireGuard or OpenVPN): Router A ↔ Router B, remote client → Router A</text>
+
+  <g font-size="18" font-weight="600" fill="#17202b">
+    <rect x="60" y="30" width="220" height="110" rx="10" fill="#e8f0fd" stroke="#2a62c9" stroke-width="2"/>
+    <text x="76" y="62">Client A</text>
+    <rect x="440" y="30" width="220" height="110" rx="10" fill="#f0eafb" stroke="#7347bd" stroke-width="2"/>
+    <text x="456" y="62">Remote client</text>
+    <rect x="820" y="30" width="220" height="110" rx="10" fill="#e8f0fd" stroke="#2a62c9" stroke-width="2"/>
+    <text x="836" y="62">Client B</text>
+    <rect x="60" y="300" width="220" height="140" rx="10" fill="#e4f3ea" stroke="#1f7f49" stroke-width="2"/>
+    <text x="76" y="332">Router A</text>
+    <rect x="440" y="300" width="220" height="160" rx="10" fill="#fcefe2" stroke="#b85a14" stroke-width="2"/>
+    <text x="456" y="332">Main router</text>
+    <rect x="820" y="300" width="220" height="140" rx="10" fill="#e4f3ea" stroke="#1f7f49" stroke-width="2"/>
+    <text x="836" y="332">Router B</text>
+  </g>
+  <g font-size="15" fill="#556373">
+    <text x="76" y="86">office A computer</text>
+    <text x="456" y="86">home laptop</text>
+    <text x="836" y="86">office B computer</text>
+    <text x="76" y="356">office A gateway · VPN end</text>
+    <text x="456" y="356">"the internet" · netem loss</text>
+    <text x="836" y="356">office B gateway · VPN end</text>
+  </g>
+  <g font-size="15" font-family="Consolas, monospace" fill="#17202b">
+    <text x="76" y="120">10.10.1.10</text>
+    <text x="456" y="120">10.0.0.9 · wg 10.100.0.3</text>
+    <text x="836" y="120">10.10.2.10</text>
+    <text x="76" y="392">10.10.1.1 → Client A</text>
+    <text x="76" y="418">10.0.0.1 → Main</text>
+    <text x="456" y="390">10.0.0.2 → Router A</text>
+    <text x="456" y="414">10.0.0.6 → Router B</text>
+    <text x="456" y="438">10.0.0.10 → Remote</text>
+    <text x="836" y="392">10.10.2.1 → Client B</text>
+    <text x="836" y="418">10.0.0.5 → Main</text>
+  </g>
+  <g fill="#ffffff" stroke="#d3dbe4" stroke-width="1.5">
+    <rect x="85" y="196" width="170" height="50" rx="25"/>
+    <rect x="465" y="196" width="170" height="50" rx="25"/>
+    <rect x="845" y="196" width="170" height="50" rx="25"/>
+    <rect x="292" y="355" width="136" height="50" rx="25"/>
+    <rect x="672" y="355" width="136" height="50" rx="25"/>
+  </g>
+  <g font-size="15" fill="#17202b" text-anchor="middle">
+    <text x="170" y="217">Office A LAN</text>
+    <text x="550" y="217">Remote link</text>
+    <text x="930" y="217">Office B LAN</text>
+    <text x="360" y="376">Link A</text>
+    <text x="740" y="376">Link B</text>
+  </g>
+  <g font-size="14" font-family="Consolas, monospace" fill="#556373" text-anchor="middle">
+    <text x="170" y="237">10.10.1.0/24</text>
+    <text x="550" y="237">10.0.0.8/30</text>
+    <text x="930" y="237">10.10.2.0/24</text>
+    <text x="360" y="396">10.0.0.0/30</text>
+    <text x="740" y="396">10.0.0.4/30</text>
+  </g>
+</svg>
