@@ -43,4 +43,9 @@ ip -n routerB route add 10.10.1.0/24 dev wg0
 ip -n remote  route add 10.10.1.0/24 dev wg0
 ip -n remote  route add 10.10.2.0/24 dev wg0
 
+echo "[6] setup time: from now until the first ping crosses the tunnel (includes the WireGuard handshake)"
+START=$(date +%s.%N)
+until ip netns exec clientA ping -c 1 -W 1 10.10.2.10 > /dev/null 2>&1; do sleep 0.01; done
+END=$(date +%s.%N)
+echo "Tunnel up after $(awk -v a="$START" -v b="$END" 'BEGIN { printf "%.3f", b - a }') s"
 echo "Done. Tunnel MTU: $(ip -n routerA -o link show wg0 | grep -oE 'mtu [0-9]+')"
