@@ -114,12 +114,12 @@ inner packet to a multiple of 16 B explain the measured 68–72 B. OpenVPN-UDP a
 </table>
 </div>
 <div>
-<p><b>Tunnel setup time</b> (start → first ping across the tunnel, one measurement each):</p>
+<p><b>Tunnel setup time</b> (start → first ping across the tunnel; range over repeated setups):</p>
 <table>
 <tr><th>Setup</th><th>Time</th></tr>
-<tr><td>WireGuard</td><td class="n">0.009 s</td></tr>
-<tr><td>OpenVPN-UDP</td><td class="n">2.56 s</td></tr>
-<tr><td>OpenVPN-TCP</td><td class="n">9.49 s</td></tr>
+<tr><td>WireGuard</td><td class="n">0.009–0.017 s (4×)</td></tr>
+<tr><td>OpenVPN-UDP</td><td class="n">2.56–2.64 s (7×)</td></tr>
+<tr><td>OpenVPN-TCP</td><td class="n">2.57–3.70 s (4×, one 9.49 s outlier)</td></tr>
 </table>
 </div>
 </div>
@@ -153,8 +153,8 @@ RTT makes the fixed timeout relatively less costly.</li>
 the others), because the outer TCP retransmits. The cost shows in latency instead: at 5% loss its ping RTT rose to
 22 ms on average (one run averaged 65 ms, ±37 ms spread), while all UDP-based setups stayed under 1 ms. This matches
 our expected TCP-in-TCP effect on delay rather than on throughput.</li>
-<li><b>Setup:</b> WireGuard's single round-trip handshake made the tunnel usable in 9 ms; OpenVPN's TLS handshake took
-2.6 s over UDP and 9.5 s over TCP.</li>
+<li><b>Setup:</b> WireGuard's single round-trip handshake made the tunnel usable in 9–17 ms; OpenVPN's TLS-based setup took
+about 2.6 s over UDP and 2.6–3.7 s over TCP (one TCP setup took 9.5 s).</li>
 <li><b>Privacy on the path:</b> captures confirm that without a VPN the main router sees the office addresses and
 data; with either VPN it sees only Router A ↔ Router B on one UDP port. Traceroute through WireGuard shows 3 hops
 instead of 4, because the main router is inside the tunnel.</li>
@@ -163,7 +163,7 @@ instead of 4, because the main router is inside the tunnel.</li>
 <h2>6. Limitations</h2>
 <p>All namespaces share one CPU and kernel, so absolute numbers are higher than real links and only the comparison is
 meaningful. The base RTT is sub-millisecond, which makes loss effects extreme. Each condition has 3 runs and setup time
-was measured once. CPU is whole-machine utilisation, not per process.</p>
+was measured 4–7 times per VPN. CPU is whole-machine utilisation, not per process.</p>
 
 <h2>7. Conclusion</h2>
 <p>Tunneling has a clear, measurable price: 56–72 bytes per packet, an 80-byte smaller usable packet with WireGuard's
