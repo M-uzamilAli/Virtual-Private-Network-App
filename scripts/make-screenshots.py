@@ -66,6 +66,30 @@ $ ping -M do -s 1472 10.10.2.10      (with WireGuard)
 From 10.10.1.1 icmp_seq=1 Frag needed and DF set (mtu = 1420)""",
         ["The tunnel MTU is 1420 B, so 80 B less fits per packet than on the plain 1500 B link.",
          "Router A answers too-big DF packets with ICMP 'fragmentation needed' (Path MTU Discovery)."]),
+    "06-openvpn-udp-main-link": (
+        "OpenVPN over UDP: the same pings on Link A",
+        """$ tshark -r captures/openvpn-udp-main-link.pcapng
+10.0.0.1:1194  ->  10.0.0.5:1194   OpenVPN   ip.len 104   (OpenVPN control packet)
+10.0.0.1:1194  ->  10.0.0.5:1194   OpenVPN   ip.len 140   (84 B ping inside)
+10.0.0.1:1194  ->  10.0.0.5:1194   OpenVPN   ip.len 140
+10.0.0.1:1194  ->  10.0.0.5:1194   OpenVPN   ip.len 1456  (1400 B ping inside)
+10.0.0.1:1194  ->  10.0.0.5:1194   OpenVPN   ip.len 1456""",
+        ["Only Router A -> Router B on UDP 1194 is visible; the inner packet is encrypted (AES-256-GCM).",
+         "Measured overhead: 84 -> 140 B and 1400 -> 1456 B, a constant +56 B (66.7% and 4.0%).",
+         "56 B = outer IP 20 + UDP 8 + OpenVPN header and authentication tag 28."]),
+    "07-openvpn-tcp-main-link": (
+        "OpenVPN over TCP: the same pings on Link A",
+        """$ tshark -r captures/openvpn-tcp-main-link.pcapng
+10.0.0.1:1194  ->  10.0.0.5   OpenVPN   ip.len 166   (84 B ping inside)
+10.0.0.1:1194  ->  10.0.0.5   TCP       ip.len 52    (outer TCP ACK, no data)
+10.0.0.1:1194  ->  10.0.0.5   OpenVPN   ip.len 166
+10.0.0.1:1194  ->  10.0.0.5   TCP       ip.len 52
+10.0.0.1:1194  ->  10.0.0.5   OpenVPN   ip.len 1482  (1400 B ping inside)
+10.0.0.1:1194  ->  10.0.0.5   TCP       ip.len 52""",
+        ["The tunnel now rides inside one TCP connection on port 1194 (TCP inside TCP).",
+         "Measured overhead: 84 -> 166 B and 1400 -> 1482 B, a constant +82 B (97.6% and 5.9%).",
+         "82 B = outer IP 20 + TCP 32 (with timestamps) + 2 B length prefix + OpenVPN 28.",
+         "The outer TCP also sends its own ACK packets (52 B): extra packets that UDP tunnels do not need."]),
 }
 
 PAGE = """<!doctype html><meta charset="utf-8"><style>

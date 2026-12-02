@@ -99,9 +99,11 @@ The main router only lowers the outer TTL, so Client B receives TTL 62 (two rout
 <tr><td>No VPN</td><td class="n">84 B</td><td class="n">0</td><td class="n">1400 B</td><td class="n">0</td><td>10.10.1.10 → 10.10.2.10, ICMP</td></tr>
 <tr><td>WireGuard</td><td class="n">156 B</td><td class="n">+72 B (85.7%)</td><td class="n">1468 B</td><td class="n">+68 B (4.9%)</td><td>10.0.0.1 → 10.0.0.5, UDP 51820</td></tr>
 <tr><td>OpenVPN-UDP</td><td class="n">140 B</td><td class="n">+56 B (66.7%)</td><td class="n">1456 B</td><td class="n">+56 B (4.0%)</td><td>10.0.0.1 → 10.0.0.5, UDP 1194</td></tr>
+<tr><td>OpenVPN-TCP</td><td class="n">166 B</td><td class="n">+82 B (97.6%)</td><td class="n">1482 B</td><td class="n">+82 B (5.9%)</td><td>10.0.0.1 → 10.0.0.5, TCP 1194</td></tr>
 </table>
 <p>WireGuard's 60 B of headers (outer IP 20 + UDP 8 + WireGuard header 16 + authentication tag 16) plus padding of the
-inner packet to a multiple of 16 B explain the measured 68–72 B. OpenVPN-UDP adds a constant 56 B in our configuration.</p>
+inner packet to a multiple of 16 B explain the measured 68–72 B. OpenVPN adds a constant 56 B over UDP (IP 20 + UDP 8 + OpenVPN 28) and 82 B over
+TCP (IP 20 + TCP 32 + 2 B length prefix + OpenVPN 28); over TCP the outer connection also sends its own 52 B ACK packets.</p>
 
 <div class="two">
 <div>
@@ -143,7 +145,7 @@ ping RTT about 7–10× (0.08 → 0.55–0.85 ms). WireGuard used the most CPU (
 WireGuard here. Likely reasons: we disabled offloading, which removes the packet batching (GSO/GRO) that kernel
 WireGuard relies on for speed; and OpenVPN's AES-GCM uses the CPU's AES hardware instructions. With only 3 runs and a
 large spread for OpenVPN (±190), the two are close; we report this as an observation, not a general ranking.</li>
-<li><b>Overhead depends on packet size:</b> the fixed 56–72 B per packet is 67–86% for small packets but only 4–5% for
+<li><b>Overhead depends on packet size:</b> the fixed 56–82 B per packet is 67–98% for small packets but only 4–6% for
 1400 B packets, so VPN cost is highest for small-packet traffic such as VoIP, gaming or ACK streams.</li>
 <li><b>Loss:</b> 2% loss cut throughput by 80–98% in every setup, because TCP halves its sending rate on every loss
 and our sub-millisecond RTT makes TCP's 200 ms minimum retransmission timeout dominate. The VPN setups were not worse
@@ -166,7 +168,7 @@ meaningful. The base RTT is sub-millisecond, which makes loss effects extreme. E
 was measured 4–7 times per VPN. CPU is whole-machine utilisation, not per process.</p>
 
 <h2>7. Conclusion</h2>
-<p>Tunneling has a clear, measurable price: 56–72 bytes per packet, an 80-byte smaller usable packet with WireGuard's
+<p>Tunneling has a clear, measurable price: 56–82 bytes per packet, an 80-byte smaller usable packet with WireGuard's
 1420 MTU (or outer fragmentation with OpenVPN's 1500), 7–10× higher latency and up to 4× more CPU at full speed in our
 lab. WireGuard set up almost instantly and kept latency stable under loss; OpenVPN over TCP should be avoided on lossy
 links because of large latency spikes. Scripts, captures, raw CSV files and graphs are in the repository and can be
