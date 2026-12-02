@@ -12,12 +12,12 @@ Press Enter after each step. Say the line while the output is on screen.
 
 | Step | On screen | Say |
 |---|---|---|
-| 1 | 6 namespaces listed | "Our whole network runs on one laptop. Each device is a Linux network namespace and each cable is a virtual veth pair: two offices, a main router as the internet, and a remote user." |
-| 2 | 7 × PASS, ttl=61, 4 hops | "Without a VPN every hop answers. TTL arrives as 61: 64 minus 3 routers. Traceroute shows all 4 hops." |
-| 3 | 10.10.1.10 > 10.10.2.10 | "This is what the internet sees without a VPN: our private addresses and data in the clear." |
-| 4 | 4 × PASS, 3 hops, wg show | "Now WireGuard is on between Router A and Router B, and the remote user joins with 10.100.0.3. The main router has disappeared from the path, and wg show confirms the handshakes." |
-| 5 | 10.0.0.1 > 10.0.0.5 UDP 51820 | "With WireGuard the internet only sees Router A talking to Router B on UDP 51820. A 84-byte ping becomes 156 bytes on the wire: that is the overhead we measured." |
-| 6 | 1392 fits, 1472 "Frag needed (mtu = 1420)" | "The tunnel MTU is 1420, so the biggest packet shrinks by 80 bytes. A too-big packet with DF set is refused with an ICMP fragmentation-needed message." |
-| 7 | "Tunnel up (udp) after ~2.6 s", ping replies, UDP 1194 length 140 | "For comparison we run OpenVPN between the same routers. Its TLS handshake takes about 2.6 seconds over UDP. The internet now sees UDP port 1194, and a ping grows by 56 bytes." |
-| 8 | "Tunnel up (tcp) after ~2.6–3.7 s", ping replies, TCP 1194 | "OpenVPN can also run over TCP, for networks that block UDP. Under loss it suffers from TCP inside TCP: in our runs delay jumped to 22 ms at 5% loss, while the UDP tunnels stayed under 1 ms." |
-| 9 | results table | "We ran 36 tests: no VPN, WireGuard, OpenVPN over UDP and TCP, each at 0, 2 and 5 percent loss, three runs each. Every VPN cost 56 to 72 bytes per packet, about 80 percent of the speed on a clean link, and 7 to 10 times the delay. WireGuard was ready in under 20 ms, OpenVPN in about 2.6 seconds, and WireGuard stayed stable under loss." |
+| 1 | 6 devices, 5 virtual cables | "Our whole network runs on one laptop: two offices, a main router playing the internet, and a remote laptop, joined by virtual cables." |
+| 2 | 5 × OK, route with 4 hops, TTL 61 | "Without a VPN every device reaches the next one. The route has 4 hops, and the reply passed 3 routers." |
+| 3 | Main router sees 10.10.1.10 → 10.10.2.10, ICMP, 84 bytes | "This is what the internet sees without a VPN: our office addresses and the data, in the clear." |
+| 4 | 4 × OK, route with 3 hops, 2 live partners | "Now WireGuard is on. Both offices and the remote laptop reach each other through the tunnel, and the main router has disappeared from the route." |
+| 5 | Main router sees 10.0.0.1 → 10.0.0.5, WireGuard, 156 bytes | "The internet now only sees Router A talking to Router B. The same ping grew from 84 to 156 bytes: 72 bytes of wrapper." |
+| 6 | 1420 passes, 1500 too big | "Because the cable still carries only 1500 bytes, the tunnel keeps 80 bytes for its wrapper, so the biggest packet is now 1420." |
+| 7 | OpenVPN ready after ~2.6 s, 140 bytes | "For comparison, OpenVPN over UDP takes about 2.6 seconds to connect instead of milliseconds, and adds 56 bytes." |
+| 8 | OpenVPN-TCP ready, 166 bytes | "OpenVPN can also run over TCP. That wrapper is the heaviest, 82 bytes, and because everything rides one TCP connection, one lost packet delays everything behind it." |
+| 9 | Results table | "We ran 36 tests. Every VPN made packets bigger and cut speed by about 80 percent on a clean network. Under 5 percent loss OpenVPN over TCP had 22 ms of delay while the others stayed under 1 ms." |
