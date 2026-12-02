@@ -3,21 +3,24 @@
 <title>Technical Report: Remote-Access and Site-to-Site VPN with WireGuard</title>
 <style>
 @page { size: A4; margin: 14mm 15mm; }
-body { font: 10pt/1.45 "Segoe UI", system-ui, sans-serif; color: #17202b; margin: 0; }
+body { font: 10pt/1.5 "Segoe UI", system-ui, sans-serif; color: #17202b; margin: 0; }
 h1 { font-size: 16pt; margin: 0 0 2px; }
-h2 { font-size: 12pt; margin: 14px 0 4px; color: #1f5fbf; break-after: avoid; }
-p { margin: 0 0 6px; text-align: justify; }
+h2 { font-size: 12.5pt; margin: 14px 0 5px; color: #1f5fbf; break-after: avoid; }
+h3 { font-size: 10.5pt; margin: 8px 0 3px; break-after: avoid; }
+p { margin: 0 0 6px; }
 .meta { color: #556373; font-size: 9pt; margin-bottom: 8px; }
-table { border-collapse: collapse; width: 100%; font-size: 8.6pt; margin: 4px 0 8px; break-inside: avoid; }
-th, td { border: 1px solid #d3dbe4; padding: 3px 6px; text-align: left; }
+table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 4px 0 8px; break-inside: avoid; }
+th, td { border: 1px solid #d3dbe4; padding: 3px 6px; text-align: left; vertical-align: top; }
 th { background: #eef2f7; }
-td.n { text-align: right; font-variant-numeric: tabular-nums; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hi { color: #c22f39; font-weight: 600; }
 figure { margin: 6px 0 8px; break-inside: avoid; text-align: center; }
 figure img { max-width: 100%; }
 figcaption { font-size: 8.6pt; color: #556373; }
 ul { margin: 0 0 6px; padding-left: 18px; } li { margin: 1px 0; }
 code { font: 8.8pt Consolas, monospace; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.box { border-left: 3px solid #1f5fbf; padding: 2px 0 2px 10px; margin: 4px 0 8px; break-inside: avoid; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 </style></head><body>
 
 <h1>Remote-Access and Site-to-Site VPN with WireGuard: Tunneling, Overhead and MTU</h1>
@@ -25,155 +28,117 @@ code { font: 8.8pt Consolas, monospace; }
 Muzammil Ali (24K-1023) · Syed Muhammad Muzammil (24K-0887) · Abdul Rafay (24K-0800) ·
 github.com/M-uzamilAli/Virtual-Private-Network-App</div>
 
-<h2>1. Problem and objectives</h2>
-<p>A VPN protects traffic by wrapping every packet in a new, encrypted packet. That wrapping adds bytes, reduces the
-largest packet that fits on a link (the effective MTU) and costs processing time. This project measures those costs
-instead of assuming them. We built a WireGuard site-to-site tunnel between two private networks and a WireGuard
-remote-access client, plus an equivalent OpenVPN tunnel over UDP and over TCP, and compared them with a no-VPN
-baseline on throughput, latency, retransmissions, CPU use, per-packet overhead, maximum packet size and tunnel setup
-time, under 0%, 2% and 5% packet loss.</p>
+<h2>1. What we did</h2>
+<p>A VPN protects traffic by putting every packet inside a new, locked (encrypted) packet. We wanted to measure what
+that costs: <b>how much bigger packets get, how much slower and more delayed the traffic becomes, and how much harder
+the computer works</b>. We built a WireGuard VPN between two offices and for a remote user, then compared it with no VPN
+and with OpenVPN (over UDP and over TCP), on a clean network and with 2% and 5% of packets lost.</p>
 
-<h2>2. Lab setup</h2>
-<p>The whole topology runs on one laptop (WSL2 Ubuntu 26.04, Linux 6.18, 12 logical CPUs). Every host and router is a
-Linux <b>network namespace</b> (an isolated copy of the network stack) and every cable is a <b>veth pair</b>. Two
-offices (A and B) each have a client behind a gateway router; a main router stands in for the Internet and is where
-packet loss is injected with <code>tc netem</code>; a remote client also hangs off the main router.</p>
-<figure><img src="docs/topology.svg" alt="Lab topology with addresses and the VPN tunnel" style="max-width:88%"><figcaption>Figure 1. Lab topology. Boxes are namespaces, grey lines are veth cables, the red dashed line is the VPN tunnel.</figcaption></figure>
-<table>
-<tr><th>Network</th><th>Purpose</th><th>Addresses</th></tr>
-<tr><td>10.10.1.0/24</td><td>Office A LAN</td><td>Client A .10, Router A .1</td></tr>
-<tr><td>10.10.2.0/24</td><td>Office B LAN</td><td>Client B .10, Router B .1</td></tr>
-<tr><td>10.0.0.0/30, 10.0.0.4/30, 10.0.0.8/30</td><td>Router A, Router B, Remote ↔ Main router</td><td>.1/.2, .5/.6, .9/.10</td></tr>
-<tr><td>10.100.0.0/24</td><td>VPN tunnel network</td><td>Router A .1, Router B .2, Remote .3</td></tr>
-</table>
-<p><b>VPN configurations.</b> WireGuard (kernel module): ChaCha20-Poly1305, UDP 51820, tunnel MTU 1420; Router A and
-Router B are peers for the two office subnets; the remote client is a third peer of Router A with persistent
-keepalive. OpenVPN 2.7 (user space, data-channel offload disabled): AES-256-GCM, TLS with self-signed certificates
-checked by fingerprint, point-to-point on port 1194 over UDP or TCP. NIC offloading (TSO/GSO/GRO) was turned off on
-every card so that captures and MTU tests see real 1500-byte packets; all setups use the same setting. Full topology,
-routes and ports are in <code>ARCHITECTURE.md</code>.</p>
+<h2>2. The test network</h2>
+<p>Everything runs on one laptop (Ubuntu on WSL2). Each computer and router is a <b>network namespace</b>, a separate
+mini network stack that behaves like its own machine, and each cable is a virtual cable (a veth pair). Two offices each
+have one computer behind a router; a <b>main router</b> plays the internet and is where we drop packets on purpose; a
+remote laptop also connects to it. The VPN tunnel runs between the two office routers.</p>
+<figure><img src="docs/topology.svg" alt="Test network" style="max-width:86%"><figcaption>Figure 1. The test network. Full addresses, routes and ports are in ARCHITECTURE.md.</figcaption></figure>
 
-<h2>3. Method</h2>
+<h2>3. How we tested</h2>
 <ul>
-<li><b>Runs:</b> 4 setups (no VPN, WireGuard, OpenVPN-UDP, OpenVPN-TCP) × 3 loss levels (0, 2, 5%) × 3 runs = 36 runs,
-reported as mean ± standard deviation. Loss is applied on both main-router links, so each direction of the path sees
-the set loss once.</li>
-<li><b>Each run</b> (<code>scripts/measure.sh</code>): 20 pings Client A → Client B (RTT, ping loss), then a 10 s iperf3
-TCP test Client A → Client B (throughput, retransmissions) while whole-machine CPU is sampled from
-<code>/proc/stat</code>.</li>
-<li><b>Overhead:</b> 84-byte and 1400-byte pings captured as .pcapng on the main router link and inside the tunnel
-(<code>scripts/capture.sh</code>); overhead = outer IP length − inner IP length.</li>
-<li><b>Maximum packet:</b> binary search for the largest ping with the DF (don't fragment) bit that reaches Client B.</li>
-<li><b>Setup time:</b> time from starting the VPN to the first successful ping across it.</li>
+<li><b>4 setups:</b> no VPN, WireGuard, OpenVPN over UDP, OpenVPN over TCP. Only one VPN is on at a time; the network itself never changes.</li>
+<li><b>3 network conditions:</b> 0%, 2% and 5% packet loss on the main router. <b>3 runs each</b>: 4 × 3 × 3 = <b>36 runs</b>.</li>
+<li><b>Every run</b> from Client A to Client B: 20 pings for <b>delay</b>, a 10-second <code>iperf3</code> transfer for <b>speed</b>, and the laptop's <b>CPU use</b> during the transfer.</li>
+<li><b>Packet size:</b> we recorded the same small (84 B) and large (1400 B) ping inside and outside the tunnel and compared their sizes.</li>
+<li><b>Biggest packet:</b> the largest ping that gets through without being split. <b>Setup time:</b> how long until the first ping crosses a new tunnel.</li>
 </ul>
 
-<h2>4. Results</h2>
-<p><b>Throughput, latency and CPU</b> (mean ± standard deviation of 3 runs; raw data in <code>results/results.csv</code>):</p>
+<h2>4. What each run set showed</h2>
+<div class="box"><h3>No VPN (baseline)</h3>
+<p>All hops answered, and the path had 4 hops. The main router could read the real addresses and the data. Speed was
+<b>5,381 Mbit/s</b>, delay <b>0.08 ms</b>, CPU <b>10.9%</b>, biggest packet <b>1500 B</b>. This is the reference point.</p></div>
+<div class="box"><h3>WireGuard</h3>
+<p>Both offices and the remote laptop reached each other through the tunnel. The main router now sees only
+"Router A → Router B" and the path shows 3 hops. A small ping grew from 84 B to <b>156 B</b>; the biggest packet dropped
+to <b>1420 B</b>. Speed fell to <b>837 Mbit/s</b>, delay rose to <b>0.85 ms</b>, CPU to <b>41.7%</b>. The tunnel was ready in <b>9–17 ms</b>.</p></div>
+<div class="box"><h3>OpenVPN over UDP</h3>
+<p>The same tunnel idea with a different program. A small ping grew to <b>140 B</b>. Speed <b>1,059 Mbit/s</b>, delay
+<b>0.61 ms</b>, CPU <b>18.3%</b>. The connection took about <b>2.6 s</b> to set up.</p></div>
+<div class="box"><h3>OpenVPN over TCP</h3>
+<p>The heaviest wrapper: a small ping grew to <b>166 B</b>, and the outer connection sent extra acknowledgement packets.
+Speed <b>907 Mbit/s</b>, delay <b>0.55 ms</b>, setup <b>2.6–3.7 s</b>. Under 5% loss its delay jumped to <b>22 ms</b> on
+average (one run 65 ms), while every other setup stayed under 1 ms.</p></div>
+
+<h2>5. Side-by-side comparison</h2>
 <table>
-<tr><th>Setup</th><th>Loss</th><th>Throughput (Mbit/s)</th><th>TCP retransmits</th><th>Ping RTT (ms)</th><th>CPU (%)</th></tr>
-<tr><td>No VPN</td><td>0%</td><td class="n">5381 ± 48</td><td class="n">595 ± 560</td><td class="n">0.080 ± 0.006</td><td class="n">10.9 ± 0.2</td></tr>
-<tr><td>No VPN</td><td>2%</td><td class="n">110 ± 6</td><td class="n">1950 ± 120</td><td class="n">0.111 ± 0.025</td><td class="n">0.5 ± 0.1</td></tr>
-<tr><td>No VPN</td><td>5%</td><td class="n">18.1 ± 2.4</td><td class="n">839 ± 120</td><td class="n">0.078 ± 0.003</td><td class="n">0.1 ± 0.0</td></tr>
-<tr><td>WireGuard</td><td>0%</td><td class="n">837 ± 10</td><td class="n">38 ± 30</td><td class="n">0.854 ± 0.14</td><td class="n">41.7 ± 0.5</td></tr>
-<tr><td>WireGuard</td><td>2%</td><td class="n">168 ± 22</td><td class="n">3190 ± 380</td><td class="n">0.905 ± 0.19</td><td class="n">17.2 ± 2.4</td></tr>
-<tr><td>WireGuard</td><td>5%</td><td class="n">23.5 ± 6.7</td><td class="n">1190 ± 300</td><td class="n">0.702 ± 0.083</td><td class="n">3.5 ± 1.0</td></tr>
-<tr><td>OpenVPN-UDP</td><td>0%</td><td class="n">1059 ± 190</td><td class="n">6980 ± 2900</td><td class="n">0.605 ± 0.054</td><td class="n">18.3 ± 2.1</td></tr>
-<tr><td>OpenVPN-UDP</td><td>2%</td><td class="n">198 ± 22</td><td class="n">3630 ± 420</td><td class="n">0.581 ± 0.17</td><td class="n">5.2 ± 0.7</td></tr>
-<tr><td>OpenVPN-UDP</td><td>5%</td><td class="n">21.8 ± 3.6</td><td class="n">1050 ± 160</td><td class="n">0.587 ± 0.056</td><td class="n">1.2 ± 0.2</td></tr>
-<tr><td>OpenVPN-TCP</td><td>0%</td><td class="n">907 ± 130</td><td class="n">47 ± 30</td><td class="n">0.546 ± 0.025</td><td class="n">15.8 ± 0.4</td></tr>
-<tr><td>OpenVPN-TCP</td><td>2%</td><td class="n">164 ± 46</td><td class="n">59 ± 67</td><td class="n">0.90 ± 0.67</td><td class="n">3.6 ± 0.7</td></tr>
-<tr><td>OpenVPN-TCP</td><td>5%</td><td class="n">41.2 ± 10</td><td class="n">77 ± 62</td><td class="n">22.2 ± 37</td><td class="n">1.2 ± 0.2</td></tr>
+<tr><th>At 0% loss</th><th>No VPN</th><th>WireGuard</th><th>OpenVPN-UDP</th><th>OpenVPN-TCP</th></tr>
+<tr><td>Speed (Mbit/s)</td><td class="n">5,381</td><td class="n">837</td><td class="n">1,059</td><td class="n">907</td></tr>
+<tr><td>Delay (ms)</td><td class="n">0.08</td><td class="n">0.85</td><td class="n">0.61</td><td class="n">0.55</td></tr>
+<tr><td>CPU use</td><td class="n">10.9%</td><td class="n">41.7%</td><td class="n">18.3%</td><td class="n">15.8%</td></tr>
+<tr><td>84 B ping on the internet link</td><td class="n">84 B</td><td class="n">156 B (+72)</td><td class="n">140 B (+56)</td><td class="n">166 B (+82)</td></tr>
+<tr><td>1400 B ping on the internet link</td><td class="n">1400 B</td><td class="n">1468 B (+68)</td><td class="n">1456 B (+56)</td><td class="n">1482 B (+82)</td></tr>
+<tr><td>Biggest packet that fits</td><td class="n">1500 B</td><td class="n">1420 B</td><td class="n">1500 B*</td><td class="n">1500 B*</td></tr>
+<tr><td>Time to set up the tunnel</td><td class="n">–</td><td class="n">9–17 ms</td><td class="n">2.6 s</td><td class="n">2.6–3.7 s</td></tr>
+<tr><td>Delay at 5% loss (ms)</td><td class="n">0.08</td><td class="n">0.70</td><td class="n">0.59</td><td class="n hi">22</td></tr>
+</table>
+<p style="font-size:8.6pt;color:#556373">Averages of 3 runs; all 36 runs are in results/results.csv and results/summary.md.
+* OpenVPN keeps 1500 B inside the tunnel, so a full-size packet no longer fits on the cable once wrapped and has to be split.</p>
+
+<table>
+<tr><th>Speed (Mbit/s)</th><th>0% loss</th><th>2% loss</th><th>5% loss</th></tr>
+<tr><td>No VPN</td><td class="n">5,381</td><td class="n">110</td><td class="n">18</td></tr>
+<tr><td>WireGuard</td><td class="n">837</td><td class="n">168</td><td class="n">24</td></tr>
+<tr><td>OpenVPN-UDP</td><td class="n">1,059</td><td class="n">198</td><td class="n">22</td></tr>
+<tr><td>OpenVPN-TCP</td><td class="n">907</td><td class="n">164</td><td class="n">41</td></tr>
 </table>
 <div class="two">
-<figure><img src="results/throughput.png" alt="Throughput by setup and loss"><figcaption>Figure 2. Throughput (log scale). Error bars = standard deviation.</figcaption></figure>
-<figure><img src="results/cpu.png" alt="CPU at 0% loss"><figcaption>Figure 3. Whole-machine CPU during the 10 s transfer at 0% loss.</figcaption></figure>
+<figure><img src="results/throughput.png" alt="Speed by setup and loss"><figcaption>Figure 2. Speed for each setup and loss level (log scale: each grid line is 10× the one below).</figcaption></figure>
+<figure><img src="results/cpu.png" alt="CPU use at 0% loss"><figcaption>Figure 3. CPU use during the transfer at 0% loss.</figcaption></figure>
 </div>
 
-<p><b>What the tunnel wraps.</b> The same ping captured on each of the four cables, without a VPN and with WireGuard:</p>
-<figure><img src="docs/packet-wrapping.svg" alt="Packet layers on each cable without VPN and with WireGuard"><figcaption>Figure 4. Without a VPN only the MAC addresses and TTL change from cable to cable. With WireGuard, Router A wraps the
-whole packet in a new outer packet for the two internet links, which is where the extra bytes appear; Router B unwraps it.
-The main router only lowers the outer TTL, so Client B receives TTL 62 (two routers) instead of 61.</figcaption></figure>
-<p><b>Per-packet overhead</b>, measured from the captures (outer IP length on the main router link − inner IP length inside the tunnel):</p>
+<h2>6. Why packets got bigger</h2>
+<p>The office router puts the whole original packet inside a new packet addressed Router A → Router B. That outer packet
+needs its own headers, and they are added to every packet:</p>
+<figure><img src="docs/packet-wrapping.svg" alt="The same ping on each cable, without VPN and with WireGuard"><figcaption>Figure 4. The same ping recorded on each cable. Without a VPN only the hardware (MAC) addresses and the hop counter change. With WireGuard the two internet links carry a 156 B wrapper; inside the offices the packet is the normal 84 B.</figcaption></figure>
 <table>
-<tr><th>Setup</th><th>84 B ping becomes</th><th>Overhead</th><th>1400 B ping becomes</th><th>Overhead</th><th>Visible to the main router</th></tr>
-<tr><td>No VPN</td><td class="n">84 B</td><td class="n">0</td><td class="n">1400 B</td><td class="n">0</td><td>10.10.1.10 → 10.10.2.10, ICMP</td></tr>
-<tr><td>WireGuard</td><td class="n">156 B</td><td class="n">+72 B (85.7%)</td><td class="n">1468 B</td><td class="n">+68 B (4.9%)</td><td>10.0.0.1 → 10.0.0.5, UDP 51820</td></tr>
-<tr><td>OpenVPN-UDP</td><td class="n">140 B</td><td class="n">+56 B (66.7%)</td><td class="n">1456 B</td><td class="n">+56 B (4.0%)</td><td>10.0.0.1 → 10.0.0.5, UDP 1194</td></tr>
-<tr><td>OpenVPN-TCP</td><td class="n">166 B</td><td class="n">+82 B (97.6%)</td><td class="n">1482 B</td><td class="n">+82 B (5.9%)</td><td>10.0.0.1 → 10.0.0.5, TCP 1194</td></tr>
+<tr><th>Setup</th><th>What is added to every packet</th><th>Extra bytes</th></tr>
+<tr><td>WireGuard</td><td>new IP header 20 + UDP 8 + WireGuard header 16 + security tag 16, and the inner packet is rounded up to a multiple of 16 bytes</td><td class="n">+68 to +72</td></tr>
+<tr><td>OpenVPN-UDP</td><td>new IP header 20 + UDP 8 + OpenVPN header and tag 28</td><td class="n">+56</td></tr>
+<tr><td>OpenVPN-TCP</td><td>new IP header 20 + TCP 32 + length 2 + OpenVPN 28, plus separate acknowledgement packets</td><td class="n">+82</td></tr>
 </table>
-<p>WireGuard's 60 B of headers (outer IP 20 + UDP 8 + WireGuard header 16 + authentication tag 16) plus padding of the
-inner packet to a multiple of 16 B explain the measured 68–72 B. OpenVPN adds a constant 56 B over UDP (IP 20 + UDP 8 + OpenVPN 28) and 82 B over
-TCP (IP 20 + TCP 32 + 2 B length prefix + OpenVPN 28); over TCP the outer connection also sends its own 52 B ACK packets.</p>
+<p>The extra bytes are the same for small and large packets, so <b>small packets pay the most</b>: +86% on a ping but only
+about 5% on a 1400 B packet. Because the cable still only carries 1500 B, WireGuard keeps 80 B free and accepts at most
+1420 B inside the tunnel; a bigger "do not split" packet is refused at Router A with a "fragmentation needed" message.</p>
 
-<div class="two">
-<div>
-<p><b>Maximum packet size</b> (largest DF ping that reaches Client B):</p>
+<h2>7. Why traffic got slower and more delayed</h2>
 <table>
-<tr><th>Setup</th><th>Tunnel MTU</th><th>Max IP packet</th></tr>
-<tr><td>No VPN</td><td>–</td><td class="n">1500 B</td></tr>
-<tr><td>WireGuard</td><td class="n">1420</td><td class="n">1420 B</td></tr>
-<tr><td>OpenVPN-UDP / TCP</td><td class="n">1500</td><td class="n">1500 B</td></tr>
+<tr><th>Cause</th><th>What happens</th><th>Result we measured</th></tr>
+<tr><td>Locking and unlocking (encryption)</td><td>Every packet is encrypted at one router and decrypted at the other: 4 extra steps per ping round trip</td><td>Delay 7–11× higher</td></tr>
+<tr><td>The CPU becomes the limit</td><td>All encryption runs on the same laptop CPU, so the CPU, not the cable, decides the speed</td><td>Speed 80–84% lower, CPU up to 4×</td></tr>
+<tr><td>Bigger, smaller-capacity packets</td><td>More bytes per packet and less room for data (1368 B instead of 1448 B per packet with WireGuard)</td><td>More packets for the same data</td></tr>
+<tr><td>Setting up the tunnel</td><td>WireGuard agrees keys in one exchange; OpenVPN uses a longer TLS handshake with certificates</td><td>9–17 ms vs 2.6–3.7 s</td></tr>
+<tr><td>TCP inside TCP (OpenVPN-TCP)</td><td>If one outer packet is lost, every packet behind it waits until it is resent</td><td>Delay spikes to 22 ms at 5% loss</td></tr>
 </table>
-</div>
-<div>
-<p><b>Tunnel setup time</b> (start → first ping across the tunnel; range over repeated setups):</p>
-<table>
-<tr><th>Setup</th><th>Time</th></tr>
-<tr><td>WireGuard</td><td class="n">0.009–0.017 s (4×)</td></tr>
-<tr><td>OpenVPN-UDP</td><td class="n">2.56–2.64 s (7×)</td></tr>
-<tr><td>OpenVPN-TCP</td><td class="n">2.57–3.70 s (4×, one 9.49 s outlier)</td></tr>
-</table>
-</div>
-</div>
-<p>With WireGuard a 1472 B DF ping (1500 B packet) is refused by Router A with ICMP <i>"Frag needed and DF set
-(mtu = 1420)"</i>, the Path MTU Discovery signal; 1392 B (1420 B packet) passes. OpenVPN keeps a 1500 B tunnel MTU,
-so a full 1500 B inner packet becomes about 1556 B outside, larger than the 1500 B link: the outer packet must be
-fragmented, which costs an extra packet on the wire.</p>
+<p><b>Packet loss:</b> with 2% loss every setup lost 80–98% of its speed. This is TCP's own reaction, not the VPN: TCP halves
+its sending rate after each loss and waits at least 200 ms before resending again, while our round trip is under 1 ms.
+That is why all four setups end up close together under loss. A ping crosses two lossy cables (there and back), so its loss
+is about double the setting.</p>
 
-<p style="break-after:avoid"><b>Packet capture evidence</b> (.pcapng files and more screenshots in <code>captures/</code>):</p>
-<figure><img src="captures/02-wireguard-main-link.png" alt="WireGuard on the main router link" style="max-width:82%"><figcaption>Figure 5. With WireGuard the main router only sees Router A → Router B; sizes show the overhead.</figcaption></figure>
-<div class="two">
-<figure><img src="captures/04-traceroute-before-after.png" alt="Traceroute before and after"><figcaption>Figure 6. Path without and with WireGuard.</figcaption></figure>
-<figure><img src="captures/05-mtu.png" alt="MTU test"><figcaption>Figure 7. Largest DF packet and ICMP "fragmentation needed".</figcaption></figure>
-</div>
-
-<h2>5. Discussion</h2>
+<h2>8. Conclusion</h2>
 <ul>
-<li><b>Encryption cost:</b> at 0% loss every VPN reduced throughput by 80–84% (5381 → 837–1059 Mbit/s) and increased
-ping RTT about 7–10× (0.08 → 0.55–0.85 ms). WireGuard used the most CPU (41.7% vs 10.9% baseline).</li>
-<li><b>WireGuard vs OpenVPN throughput:</b> contrary to common benchmarks, OpenVPN-UDP was slightly faster than
-WireGuard here. Likely reasons: we disabled offloading, which removes the packet batching (GSO/GRO) that kernel
-WireGuard relies on for speed; and OpenVPN's AES-GCM uses the CPU's AES hardware instructions. With only 3 runs and a
-large spread for OpenVPN (±190), the two are close; we report this as an observation, not a general ranking.</li>
-<li><b>Overhead depends on packet size:</b> the fixed 56–82 B per packet is 67–98% for small packets but only 4–6% for
-1400 B packets, so VPN cost is highest for small-packet traffic such as VoIP, gaming or ACK streams.</li>
-<li><b>Loss:</b> 2% loss cut throughput by 80–98% in every setup, because TCP halves its sending rate on every loss
-and our sub-millisecond RTT makes TCP's 200 ms minimum retransmission timeout dominate. The VPN setups were not worse
-than the baseline under loss; at 2% they were slightly higher (164–198 vs 110 Mbit/s), probably because their larger
-RTT makes the fixed timeout relatively less costly.</li>
-<li><b>TCP over TCP:</b> OpenVPN-TCP hides loss from the inner TCP (only 59–77 inner retransmits vs ~1000–3600 for
-the others), because the outer TCP retransmits. The cost shows in latency instead: at 5% loss its ping RTT rose to
-22 ms on average (one run averaged 65 ms, ±37 ms spread), while all UDP-based setups stayed under 1 ms. This matches
-our expected TCP-in-TCP effect on delay rather than on throughput.</li>
-<li><b>Setup:</b> WireGuard's single round-trip handshake made the tunnel usable in 9–17 ms; OpenVPN's TLS-based setup took
-about 2.6 s over UDP and 2.6–3.7 s over TCP (one TCP setup took 9.5 s).</li>
-<li><b>Privacy on the path:</b> captures confirm that without a VPN the main router sees the office addresses and
-data; with either VPN it sees only Router A ↔ Router B on one UDP port. Traceroute through WireGuard shows 3 hops
-instead of 4, because the main router is inside the tunnel.</li>
+<li><b>Bigger packets:</b> every VPN added 56–82 bytes per packet, and WireGuard's usable packet shrank from 1500 to 1420 bytes.</li>
+<li><b>Slower and more delayed:</b> on a clean network the VPNs cut speed by 80–84%, raised delay 7–11× and used up to 4× more CPU.</li>
+<li><b>Small packets suffer most</b> (+86% on a ping vs about 5% on a large packet), so voice calls and games pay the highest price.</li>
+<li><b>WireGuard</b> is ready in milliseconds and keeps delay steady under loss. <b>OpenVPN over TCP</b> should be avoided on lossy links because of large delay spikes.</li>
+<li>In our lab OpenVPN-UDP was slightly faster than WireGuard; we treat this as an observation of this setup, not a general ranking.</li>
 </ul>
+<p style="font-size:8.6pt;color:#556373"><b>Limits:</b> everything shares one laptop, so absolute speeds are higher than a real
+internet and only the comparison matters; 3 runs per condition. <b>Evidence:</b> captures/ (.pcapng and screenshots),
+results/ (CSV, summary, graphs). <b>AI use:</b> Claude Code helped explain concepts, write the scripts and draft the documents;
+all results come from our own runs (AI-USE.md).</p>
 
-<h2>6. Limitations</h2>
-<p>All namespaces share one CPU and kernel, so absolute numbers are higher than real links and only the comparison is
-meaningful. The base RTT is sub-millisecond, which makes loss effects extreme. Each condition has 3 runs and setup time
-was measured 4–7 times per VPN. CPU is whole-machine utilisation, not per process.</p>
-
-<h2>7. Conclusion</h2>
-<p>Tunneling has a clear, measurable price: 56–82 bytes per packet, an 80-byte smaller usable packet with WireGuard's
-1420 MTU (or outer fragmentation with OpenVPN's 1500), 7–10× higher latency and up to 4× more CPU at full speed in our
-lab. WireGuard set up almost instantly and kept latency stable under loss; OpenVPN over TCP should be avoided on lossy
-links because of large latency spikes. Scripts, captures, raw CSV files and graphs are in the repository and can be
-reproduced with the steps in README.md.</p>
-<p style="font-size:8.6pt;color:#556373"><b>AI use:</b> Claude Code was used to explain concepts, write the scripts and
-draft the documentation; all results come from our own runs. Details in AI-USE.md.</p>
+<h2 style="break-before:page">Appendix: all 36 runs</h2>
+<p>Each row is one run from Client A to Client B (results/results.csv). "Resent" counts packets TCP had to send again.</p>
+<table style="font-size:8pt">
+<tr><th>Setup</th><th>Loss</th><th>Run</th><th>Speed (Mbit/s)</th><th>Delay (ms)</th><th>Pings lost</th><th>CPU</th><th>Resent</th></tr>
+<tr><td>No VPN</td><td class="n">0%</td><td class="n">1</td><td class="n">5,365.8</td><td class="n">0.084</td><td class="n">0%</td><td class="n">11.0%</td><td class="n">141</td></tr><tr><td>No VPN</td><td class="n">0%</td><td class="n">2</td><td class="n">5,342.9</td><td class="n">0.084</td><td class="n">0%</td><td class="n">10.7%</td><td class="n">427</td></tr><tr><td>No VPN</td><td class="n">0%</td><td class="n">3</td><td class="n">5,435.7</td><td class="n">0.073</td><td class="n">0%</td><td class="n">10.9%</td><td class="n">1218</td></tr><tr><td>No VPN</td><td class="n">2%</td><td class="n">1</td><td class="n">115.4</td><td class="n">0.084</td><td class="n">5%</td><td class="n">0.4%</td><td class="n">2069</td></tr><tr><td>No VPN</td><td class="n">2%</td><td class="n">2</td><td class="n">111.6</td><td class="n">0.133</td><td class="n">5%</td><td class="n">0.6%</td><td class="n">1960</td></tr><tr><td>No VPN</td><td class="n">2%</td><td class="n">3</td><td class="n">104.1</td><td class="n">0.115</td><td class="n">0%</td><td class="n">0.6%</td><td class="n">1835</td></tr><tr><td>No VPN</td><td class="n">5%</td><td class="n">1</td><td class="n">20.1</td><td class="n">0.081</td><td class="n">5%</td><td class="n">0.1%</td><td class="n">955</td></tr><tr><td>No VPN</td><td class="n">5%</td><td class="n">2</td><td class="n">15.5</td><td class="n">0.076</td><td class="n">15%</td><td class="n">0.1%</td><td class="n">725</td></tr><tr><td>No VPN</td><td class="n">5%</td><td class="n">3</td><td class="n">18.7</td><td class="n">0.078</td><td class="n">10%</td><td class="n">0.1%</td><td class="n">838</td></tr><tr><td>WireGuard</td><td class="n">0%</td><td class="n">1</td><td class="n">843.6</td><td class="n">0.747</td><td class="n">0%</td><td class="n">41.2%</td><td class="n">73</td></tr><tr><td>WireGuard</td><td class="n">0%</td><td class="n">2</td><td class="n">841.5</td><td class="n">0.809</td><td class="n">0%</td><td class="n">41.8%</td><td class="n">23</td></tr><tr><td>WireGuard</td><td class="n">0%</td><td class="n">3</td><td class="n">825.4</td><td class="n">1.007</td><td class="n">0%</td><td class="n">42.1%</td><td class="n">18</td></tr><tr><td>WireGuard</td><td class="n">2%</td><td class="n">1</td><td class="n">188.9</td><td class="n">0.990</td><td class="n">10%</td><td class="n">19.7%</td><td class="n">3538</td></tr><tr><td>WireGuard</td><td class="n">2%</td><td class="n">2</td><td class="n">169.7</td><td class="n">1.039</td><td class="n">5%</td><td class="n">16.9%</td><td class="n">3248</td></tr><tr><td>WireGuard</td><td class="n">2%</td><td class="n">3</td><td class="n">145.7</td><td class="n">0.687</td><td class="n">0%</td><td class="n">15.0%</td><td class="n">2792</td></tr><tr><td>WireGuard</td><td class="n">5%</td><td class="n">1</td><td class="n">22.4</td><td class="n">0.608</td><td class="n">15%</td><td class="n">3.2%</td><td class="n">1129</td></tr><tr><td>WireGuard</td><td class="n">5%</td><td class="n">2</td><td class="n">30.7</td><td class="n">0.768</td><td class="n">5%</td><td class="n">4.6%</td><td class="n">1511</td></tr><tr><td>WireGuard</td><td class="n">5%</td><td class="n">3</td><td class="n">17.5</td><td class="n">0.729</td><td class="n">5%</td><td class="n">2.6%</td><td class="n">928</td></tr><tr><td>OpenVPN-UDP</td><td class="n">0%</td><td class="n">1</td><td class="n">1,258.7</td><td class="n">0.554</td><td class="n">0%</td><td class="n">19.1%</td><td class="n">10379</td></tr><tr><td>OpenVPN-UDP</td><td class="n">0%</td><td class="n">2</td><td class="n">889.5</td><td class="n">0.599</td><td class="n">0%</td><td class="n">15.9%</td><td class="n">5248</td></tr><tr><td>OpenVPN-UDP</td><td class="n">0%</td><td class="n">3</td><td class="n">1,030.2</td><td class="n">0.662</td><td class="n">0%</td><td class="n">19.9%</td><td class="n">5302</td></tr><tr><td>OpenVPN-UDP</td><td class="n">2%</td><td class="n">1</td><td class="n">195.2</td><td class="n">0.459</td><td class="n">0%</td><td class="n">5.2%</td><td class="n">3548</td></tr><tr><td>OpenVPN-UDP</td><td class="n">2%</td><td class="n">2</td><td class="n">176.5</td><td class="n">0.513</td><td class="n">0%</td><td class="n">4.5%</td><td class="n">3267</td></tr><tr><td>OpenVPN-UDP</td><td class="n">2%</td><td class="n">3</td><td class="n">220.9</td><td class="n">0.772</td><td class="n">0%</td><td class="n">5.9%</td><td class="n">4084</td></tr><tr><td>OpenVPN-UDP</td><td class="n">5%</td><td class="n">1</td><td class="n">19.4</td><td class="n">0.652</td><td class="n">10%</td><td class="n">1.1%</td><td class="n">925</td></tr><tr><td>OpenVPN-UDP</td><td class="n">5%</td><td class="n">2</td><td class="n">20.0</td><td class="n">0.556</td><td class="n">0%</td><td class="n">1.2%</td><td class="n">1003</td></tr><tr><td>OpenVPN-UDP</td><td class="n">5%</td><td class="n">3</td><td class="n">25.9</td><td class="n">0.554</td><td class="n">10%</td><td class="n">1.4%</td><td class="n">1228</td></tr><tr><td>OpenVPN-TCP</td><td class="n">0%</td><td class="n">1</td><td class="n">1,010.5</td><td class="n">0.551</td><td class="n">0%</td><td class="n">16.1%</td><td class="n">67</td></tr><tr><td>OpenVPN-TCP</td><td class="n">0%</td><td class="n">2</td><td class="n">948.9</td><td class="n">0.519</td><td class="n">0%</td><td class="n">15.9%</td><td class="n">61</td></tr><tr><td>OpenVPN-TCP</td><td class="n">0%</td><td class="n">3</td><td class="n">760.3</td><td class="n">0.568</td><td class="n">0%</td><td class="n">15.4%</td><td class="n">13</td></tr><tr><td>OpenVPN-TCP</td><td class="n">2%</td><td class="n">1</td><td class="n">160.3</td><td class="n">0.536</td><td class="n">0%</td><td class="n">3.4%</td><td class="n">12</td></tr><tr><td>OpenVPN-TCP</td><td class="n">2%</td><td class="n">2</td><td class="n">212.4</td><td class="n">1.671</td><td class="n">0%</td><td class="n">4.4%</td><td class="n">30</td></tr><tr><td>OpenVPN-TCP</td><td class="n">2%</td><td class="n">3</td><td class="n">120.1</td><td class="n">0.493</td><td class="n">0%</td><td class="n">3.0%</td><td class="n">136</td></tr><tr><td>OpenVPN-TCP</td><td class="n">5%</td><td class="n">1</td><td class="n">43.5</td><td class="n">65.305</td><td class="n">0%</td><td class="n">1.2%</td><td class="n">112</td></tr><tr><td>OpenVPN-TCP</td><td class="n">5%</td><td class="n">2</td><td class="n">30.2</td><td class="n">0.629</td><td class="n">0%</td><td class="n">1.0%</td><td class="n">5</td></tr><tr><td>OpenVPN-TCP</td><td class="n">5%</td><td class="n">3</td><td class="n">49.9</td><td class="n">0.737</td><td class="n">0%</td><td class="n">1.4%</td><td class="n">113</td></tr>
+</table>
 
 </body></html>
