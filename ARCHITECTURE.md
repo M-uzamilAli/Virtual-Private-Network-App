@@ -89,6 +89,10 @@ Router A ↔ Router B tunnel to Office B.
 |---|---|---|
 | 84 B (ping) | 156 B | +72 B (85.7%) |
 | 1400 B | 1468 B | +68 B (4.9%) |
+| 84 B (OpenVPN-UDP) | 140 B | +56 B (66.7%) |
+| 1400 B (OpenVPN-UDP) | 1456 B | +56 B (4.0%) |
+| 84 B (OpenVPN-TCP) | 166 B | +82 B (97.6%) |
+| 1400 B (OpenVPN-TCP) | 1482 B | +82 B (5.9%) |
 
 WireGuard adds 20 B outer IP + 8 B UDP + 16 B WireGuard header + 16 B auth tag = 60 B, and pads the inner packet
 up to a multiple of 16 B, which explains the extra 8–12 B.
